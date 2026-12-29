@@ -70,8 +70,10 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://kinapmszmfxyatetwszi.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_w-ihHCnn4WCccV-ZoBh01g_QCbcON9q';
 const SITE_KEY = '0x4AAAAAAHGEKVP_4XM4KxK4';
+
 const RESEND_SECONDS = 60;
-const EXPIRE_MS = 5 * 60 * 1000;
+const CODE_EXPIRE_MS = 5 * 60 * 1000;
+const TOKEN_SAFE_MS = 200 * 1000;
 
 const $ = (sel) => document.querySelector(sel);
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -83,11 +85,13 @@ const userEl = $('#user');
 const sendBtn = $('#sendBtn');
 const sendMsg = $('#sendMsg');
 const verifyMsg = $('#verifyMsg');
+const emailInput = $('#email');
 
 let mode = 'login';
 let sentEmail = '';
 let sentAt = 0;
 let captchaToken = '';
+let captchaAt = 0;
 let widgetId = null;
 let timer = null;
 
@@ -96,12 +100,34 @@ function setMsg(el, text, ok = false) {
   el.className = ok ? 'msg ok' : 'msg';
 }
 
-function resetCaptcha() {
+function clearCaptcha() {
   captchaToken = '';
+  captchaAt = 0;
   sendBtn.disabled = true;
+}
+
+function resetCaptcha() {
+  clearCaptcha();
   if (window.turnstile && widgetId !== null) {
     try { window.turnstile.reset(widgetId); } catch (e) {}
   }
+}
+
+function friendlyAuthError(message) {
+  const m = String(message || '');
+  if (/timeout-or-duplicate/i.test(m)) {
+    return '人机验证已过期或已使用，已为你刷新，请重新勾选“请验证您是真人”后再试。';
+  }
+  if (/captcha/i.test(m)) {
+    return '人机验证未通过，请重新完成验证后再试。';
+  }
+  if (/rate limit|too many|over_email_send_rate_limit/i.test(m)) {
+    return '发送太频繁了，请稍后再试（同一邮箱约每分钟最多 1 封）。';
+  }
+  if (/email address.*invalid|invalid.*email/i.test(m)) {
+    return '邮箱地址格式不正确，请检查后重试。';
+  }
+  return '发送失败：' + m;
 }
 
 function startCountdown() {
@@ -130,11 +156,16 @@ function initCaptcha() {
     sitekey: SITE_KEY,
     theme: 'light',
     language: 'zh-cn',
+    'refresh-expired': 'auto',
     callback: (token) => {
       captchaToken = token;
+      captchaAt = Date.now();
       sendBtn.disabled = false;
     },
-    'expired-callback': resetCaptcha,
+    'expired-callback': () => {
+      clearCaptcha();
+      setMsg(sendMsg, '人机验证已过期，请重新勾选“请验证您是真人”。');
+    },
     'error-callback': () => {
       resetCaptcha();
       setMsg(sendMsg, '人机验证加载失败，请刷新页面重试。');
@@ -162,11 +193,23 @@ tabsEl.addEventListener('click', (e) => {
   resetCaptcha();
 });
 
+emailInput.addEventListener('input', () => {
+  if (captchaToken && Date.now() - captchaAt > TOKEN_SAFE_MS) {
+    resetCaptcha();
+    setMsg(sendMsg, '人机验证已超时，请重新勾选“请验证您是真人”。');
+  }
+});
+
 sendForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('#email').value.trim();
+  const email = emailInput.value.trim();
   if (!email) return setMsg(sendMsg, '请输入邮箱地址。');
-  if (!captchaToken) return setMsg(sendMsg, '请先完成人机验证。');
+  if (!captchaToken) return setMsg(sendMsg, '请先勾选“请验证您是真人”。');
+
+  if (Date.now() - captchaAt > TOKEN_SAFE_MS) {
+    resetCaptcha();
+    return setMsg(sendMsg, '人机验证已超时，已为你刷新，请重新勾选后再试。');
+  }
 
   setMsg(sendMsg, '正在验证并发送验证码…');
   sendBtn.disabled = true;
@@ -177,7 +220,7 @@ sendForm.addEventListener('submit', async (e) => {
   });
 
   if (error) {
-    setMsg(sendMsg, '发送失败：' + error.message);
+    setMsg(sendMsg, friendlyAuthError(error.message));
     resetCaptcha();
     return;
   }
@@ -189,21 +232,32 @@ sendForm.addEventListener('submit', async (e) => {
   $('#code').value = '';
   $('#code').focus();
   startCountdown();
-  resetCaptcha();
+  clearCaptcha();
+  if (window.turnstile && widgetId !== null) {
+    try { window.turnstile.reset(widgetId); } catch (err) {}
+  }
 });
 
 verifyForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const token = $('#code').value.trim();
   if (!/^\d{6}$/.test(token)) return setMsg(verifyMsg, '请输入 6 位数字验证码。');
-  if (Date.now() - sentAt > EXPIRE_MS) return setMsg(verifyMsg, '验证码已过期，请重新获取。');
+  if (Date.now() - sentAt > CODE_EXPIRE_MS) return setMsg(verifyMsg, '验证码已过期，请重新获取。');
 
   const { data, error } = await sb.auth.verifyOtp({ email: sentEmail, token, type: 'email' });
 
   if (error) {
-    setMsg(verifyMsg, '验证失败：' + error.message);
+    const m = String(error.message || '');
+    if (/expired/i.test(m)) {
+      setMsg(verifyMsg, '验证码已过期（有效期 5 分钟），请重新获取。');
+    } else if (/invalid|token/i.test(m)) {
+      setMsg(verifyMsg, '验证码不正确或已被使用，请重新获取。');
+    } else {
+      setMsg(verifyMsg, '验证失败：' + m);
+    }
     return;
   }
+
   setMsg(verifyMsg, '验证成功，正在登录…', true);
   if (data.user) render(data.user);
 });
