@@ -121,6 +121,9 @@ function friendlyAuthError(message) {
   if (/captcha/i.test(m)) {
     return '人机验证未通过，请重新完成验证后再试。';
   }
+  if (/signups not allowed/i.test(m)) {
+    return '该邮箱还没有注册，请切换到「注册」后再获取验证码。';
+  }
   if (/rate limit|too many|over_email_send_rate_limit/i.test(m)) {
     return '发送太频繁了，请稍后再试（同一邮箱约每分钟最多 1 封）。';
   }
