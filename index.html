@@ -1,2 +1,233 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文本清理工具 · 账户中心</title><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script><style>body{margin:0;background:#f1f5ee;color:#10272d;font:16px system-ui;min-height:100vh;display:grid;place-items:center}.card{width:min(420px,calc(100% - 40px));background:#fbfcf8;border:1px solid #d8e2dc;border-radius:22px;padding:30px;box-shadow:16px 16px #10272d0b}h1{letter-spacing:-.06em;font-size:38px;margin:8px 0}p{color:#718184;line-height:1.6}.tabs{display:flex;gap:8px;margin:22px 0}.tabs button{flex:1;padding:12px;border:1px solid #d8e2dc;border-radius:10px;background:#f1f5ee;cursor:pointer}.tabs .on{background:#d9f16e;color:#10272d;font-weight:700}label{display:block;font-weight:600;font-size:13px;margin:13px 0 6px}input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #d8e2dc;border-radius:10px;background:#f6f8f4;font-size:15px}button.go{width:100%;padding:14px;border:0;border-radius:10px;background:#10272d;color:white;font-weight:700;margin-top:20px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.msg{min-height:22px;font-size:13px;color:#718184}.user{display:none}.out{background:transparent!important;color:#10272d!important;border:1px solid #d8e2dc!important}.otp{display:none}.captcha{margin-top:14px;min-height:65px}</style><div class="card"><small>文本清理工具 · 账户中心</small><h1>欢迎回来。</h1><p>输入邮箱，完成 Cloudflare 人机验证后获取 6 位验证码。</p><div class="tabs"><button class="on" data-m="in">登录</button><button data-m="up">注册</button></div><form id="send"><label>邮箱</label><input type="email" id="email" required placeholder="请输入邮箱地址"><div class="captcha" id="captcha"></div><button class="go" id="sendBtn" disabled>获取验证码</button><div class="msg" id="sendMsg"></div></form><form id="verify" class="otp"><label>验证码</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="请输入邮件中的 6 位验证码"><button class="go">验证并登录</button><div class="msg" id="verifyMsg"></div></form><section class="user"><p>已登录账户</p><b class="who"></b><button class="go out">退出登录</button></se
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文本清理工具 · 账户中心</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5ee;color:#10272d;font:16px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.card{width:100%;max-width:420px;background:#fbfcf8;border:1px solid #d8e2dc;border-radius:22px;padding:28px;box-shadow:0 18px 40px rgba(16,39,45,.08)}
+.brand{font-size:12px;letter-spacing:.08em;color:#718184;margin-bottom:10px}
+h1{font-size:34px;line-height:1.2;letter-spacing:-.02em;margin:0 0 10px}
+p.sub{color:#718184;font-size:14px;margin:0 0 20px}
+.tabs{display:flex;gap:8px;margin-bottom:20px}
+.tabs button{flex:1;padding:11px;border:1px solid #d8e2dc;border-radius:10px;background:#f1f5ee;color:#718184;font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+.tabs button.on{background:#d9f16e;border-color:#c8e257;color:#10272d}
+label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+input{width:100%;padding:12px;border:1px solid #d8e2dc;border-radius:10px;background:#f6f8f4;font-size:15px;font-family:inherit;color:#10272d;outline:none}
+input:focus{border-color:#a8c44a;box-shadow:0 0 0 3px rgba(217,241,110,.4)}
+.captcha{margin:16px 0;min-height:65px}
+.go{width:100%;padding:13px;border:0;border-radius:10px;background:#10272d;color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s}
+.go:hover:not(:disabled){background:#1c3d47}
+.go:disabled{opacity:.45;cursor:not-allowed}
+.msg{min-height:20px;font-size:13px;color:#c2410c;margin-top:10px;line-height:1.5}
+.msg.ok{color:#3f6212}
+#verify,#user{display:none}
+.who{display:block;padding:12px;background:#f1f5ee;border:1px solid #d8e2dc;border-radius:10px;font-size:14px;margin:12px 0}
+.out{background:transparent;color:#10272d;border:1px solid #d8e2dc}
+.out:hover:not(:disabled){background:#f1f5ee}
+</style>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+<div class="card">
+  <div class="brand">文本清理工具 · 账户中心</div>
+  <h1 id="title">欢迎回来</h1>
+  <p class="sub">输入邮箱，完成人机验证后获取 6 位验证码。</p>
 
+  <div class="tabs" id="tabs">
+    <button type="button" class="on" data-mode="login">登录</button>
+    <button type="button" data-mode="signup">注册</button>
+  </div>
+
+  <form id="send" novalidate>
+    <label for="email">邮箱</label>
+    <input id="email" type="email" autocomplete="email" placeholder="请输入邮箱地址" required>
+    <div class="captcha" id="captcha"></div>
+    <button class="go" id="sendBtn" type="submit" disabled>获取验证码</button>
+    <div class="msg" id="sendMsg"></div>
+  </form>
+
+  <form id="verify" novalidate>
+    <label for="code">验证码</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="请输入邮件中的 6 位验证码" required>
+    <div style="height:14px"></div>
+    <button class="go" type="submit">验证并登录</button>
+    <div class="msg" id="verifyMsg"></div>
+  </form>
+
+  <section id="user">
+    <p class="sub" style="margin:0">已登录账户</p>
+    <b class="who" id="who"></b>
+    <button class="go out" id="logout" type="button">退出登录</button>
+  </section>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://kinapmszmfxyatetwszi.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_w-ihHCnn4WCccV-ZoBh01g_QCbcON9q';
+const SITE_KEY = '0x4AAAAAAHGEKVP_4XM4KxK4';
+const RESEND_SECONDS = 60;
+const EXPIRE_MS = 5 * 60 * 1000;
+
+const $ = (sel) => document.querySelector(sel);
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const tabsEl = $('#tabs');
+const sendForm = $('#send');
+const verifyForm = $('#verify');
+const userEl = $('#user');
+const sendBtn = $('#sendBtn');
+const sendMsg = $('#sendMsg');
+const verifyMsg = $('#verifyMsg');
+
+let mode = 'login';
+let sentEmail = '';
+let sentAt = 0;
+let captchaToken = '';
+let widgetId = null;
+let timer = null;
+
+function setMsg(el, text, ok = false) {
+  el.textContent = text;
+  el.className = ok ? 'msg ok' : 'msg';
+}
+
+function resetCaptcha() {
+  captchaToken = '';
+  sendBtn.disabled = true;
+  if (window.turnstile && widgetId !== null) {
+    try { window.turnstile.reset(widgetId); } catch (e) {}
+  }
+}
+
+function startCountdown() {
+  clearInterval(timer);
+  const end = Date.now() + RESEND_SECONDS * 1000;
+  sendBtn.disabled = true;
+  timer = setInterval(() => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left <= 0) {
+      clearInterval(timer);
+      sendBtn.textContent = '获取验证码';
+      sendBtn.disabled = !captchaToken;
+    } else {
+      sendBtn.textContent = '重新获取（' + left + ' 秒）';
+    }
+  }, 500);
+}
+
+function initCaptcha() {
+  if (!window.turnstile) {
+    setTimeout(initCaptcha, 300);
+    return;
+  }
+  if (widgetId !== null) return;
+  widgetId = window.turnstile.render('#captcha', {
+    sitekey: SITE_KEY,
+    theme: 'light',
+    language: 'zh-cn',
+    callback: (token) => {
+      captchaToken = token;
+      sendBtn.disabled = false;
+    },
+    'expired-callback': resetCaptcha,
+    'error-callback': () => {
+      resetCaptcha();
+      setMsg(sendMsg, '人机验证加载失败，请刷新页面重试。');
+    }
+  });
+}
+
+function render(user) {
+  const logged = !!user;
+  sendForm.style.display = logged ? 'none' : 'block';
+  tabsEl.style.display = logged ? 'none' : 'flex';
+  verifyForm.style.display = (!logged && sentEmail) ? 'block' : 'none';
+  userEl.style.display = logged ? 'block' : 'none';
+  if (logged) $('#who').textContent = user.email;
+}
+
+tabsEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-mode]');
+  if (!btn) return;
+  mode = btn.dataset.mode;
+  [...tabsEl.querySelectorAll('button')].forEach((b) => b.classList.toggle('on', b === btn));
+  $('#title').textContent = mode === 'login' ? '欢迎回来' : '创建账户';
+  sendBtn.textContent = '获取验证码';
+  setMsg(sendMsg, '');
+  resetCaptcha();
+});
+
+sendForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('#email').value.trim();
+  if (!email) return setMsg(sendMsg, '请输入邮箱地址。');
+  if (!captchaToken) return setMsg(sendMsg, '请先完成人机验证。');
+
+  setMsg(sendMsg, '正在验证并发送验证码…');
+  sendBtn.disabled = true;
+
+  const { error } = await sb.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: mode === 'signup', captchaToken }
+  });
+
+  if (error) {
+    setMsg(sendMsg, '发送失败：' + error.message);
+    resetCaptcha();
+    return;
+  }
+
+  sentEmail = email;
+  sentAt = Date.now();
+  setMsg(sendMsg, '验证码已发送，5 分钟内有效，请检查邮箱（含垃圾箱）。', true);
+  verifyForm.style.display = 'block';
+  $('#code').value = '';
+  $('#code').focus();
+  startCountdown();
+  resetCaptcha();
+});
+
+verifyForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const token = $('#code').value.trim();
+  if (!/^\d{6}$/.test(token)) return setMsg(verifyMsg, '请输入 6 位数字验证码。');
+  if (Date.now() - sentAt > EXPIRE_MS) return setMsg(verifyMsg, '验证码已过期，请重新获取。');
+
+  const { data, error } = await sb.auth.verifyOtp({ email: sentEmail, token, type: 'email' });
+
+  if (error) {
+    setMsg(verifyMsg, '验证失败：' + error.message);
+    return;
+  }
+  setMsg(verifyMsg, '验证成功，正在登录…', true);
+  if (data.user) render(data.user);
+});
+
+$('#logout').addEventListener('click', async () => {
+  await sb.auth.signOut();
+  sentEmail = '';
+  sentAt = 0;
+  clearInterval(timer);
+  verifyForm.style.display = 'none';
+  setMsg(sendMsg, '');
+  setMsg(verifyMsg, '');
+  render(null);
+});
+
+sb.auth.onAuthStateChange((_event, session) => render(session?.user || null));
+
+sb.auth.getSession().then(({ data }) => {
+  render(data?.session?.user || null);
+  initCaptcha();
+}).catch(() => {
+  render(null);
+  initCaptcha();
+});
+</script>
+</body>
+</html>
